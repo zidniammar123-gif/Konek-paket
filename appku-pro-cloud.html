@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AppKu Pro - Overlay Fullscreen App</title>
+  <style>
+    :root {
+      --menu-pad: 22px 20px;
+      --menu-font: 1.05rem;
+      --set-pad: 10px 18px;
+      --set-font: 0.9rem;
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --bg-dark: #090d16;
+      --surface-dark: #111827;
+      --border-dark: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom Scrollbar Halus */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- TOP BAR GLASSMORPHISM ALA APK MODERN --- */
+    .app-topbar {
+      height: 62px;
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      color: white;
+      padding: 0 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-dark);
+      flex-shrink: 0;
+      z-index: 30;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-back {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-back.visible {
+      display: inline-flex;
+    }
+
+    .btn-back:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateX(-2px);
+    }
+
+    .app-title {
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #3b82f6);
+      box-shadow: 0 0 10px #38bdf8;
+    }
+
+    .topbar-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-chip {
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      padding: 5px 12px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* --- WORKSPACE UTAMA DENGAN AMBIENT GLOW --- */
+    .app-workspace {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background: 
+        radial-gradient(circle at 15% 20%, rgba(59, 130, 246, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.12), transparent 40%),
+        #090d16;
+    }
+
+    /* Setiap Halaman adalah Overlay Layer Penuh */
+    .overlay-screen {
+      position: absolute;
+      inset: 16px 20px;
+      background-color: #f8fafc;
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.96) translateY(12px);
+      transition: opacity 0.26s cubic-bezier(0.16, 1, 0.3, 1), transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .overlay-screen.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+      z-index: 10;
+    }
+
+    /* --- LAYAR PERTAMA: MENU UTAMA (PREMIUM LAUNCHER) --- */
+    .home-menu-screen {
+      background: rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+      justify-content: center;
+      align-items: center;
+      padding: 28px;
+    }
+
+    .home-header-badge {
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #60a5fa;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+    }
+
+    .home-welcome {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .home-welcome h1 {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+      background: linear-gradient(to right, #ffffff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .home-welcome p {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .home-menu-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(230px, 290px));
+      gap: 18px;
+      width: 100%;
+      max-width: 620px;
+      justify-content: center;
+    }
+
+    @media (max-width: 560px) {
+      .home-menu-grid {
+        grid-template-columns: 1fr;
+        max-width: 360px;
+      }
+    }
+
+    .menu-tile-btn {
+      position: relative;
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+      padding: var(--menu-pad);
+      font-size: var(--menu-font);
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-weight: 700;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+    }
+
+    .menu-tile-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(255, 255, 255, 0.08), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .menu-tile-btn:hover {
+      transform: translateY(-5px);
+      border-color: rgba(96, 165, 250, 0.6);
+      box-shadow: 0 16px 32px rgba(37, 99, 235, 0.25);
+    }
+
+    .menu-tile-btn:hover::before {
+      opacity: 1;
+    }
+
+    .tile-icon-wrap {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      margin-bottom: 2px;
+    }
+
+    .icon-usp { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35); }
+    .icon-lb  { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 6px 16px rgba(139, 92, 246, 0.35); }
+    .icon-job { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 6px 16px rgba(59, 130, 246, 0.35); }
+    .icon-set { background: linear-gradient(135deg, #10b981, #047857); box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35); }
+
+    .tile-sub {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: #94a3b8;
+    }
+
+    /* --- HEADER HALAMAN DALAM --- */
+    .screen-header {
+      padding: 16px 24px;
+      background-color: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .screen-header-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .screen-header h2 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .screen-header small {
+      color: #64748b;
+      font-size: 0.82rem;
+    }
+
+    .btn-header-back {
+      background-color: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-header-back:hover {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .screen-body {
+      flex: 1; min-height: 0; padding: 20px 24px; overflow-y: auto;
+      overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    /* --- GRID HORIZONTAL UNTUK PEKERJAAN --- */
+    .jobs-horizontal-grid {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px;
+      flex:1; align-content:start; overflow-y:auto; min-height:0; padding:2px 5px 12px 2px;
+      overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    }
+    .job-card { aspect-ratio:1 / 1; min-width:0; padding:12px; }
+    .job-card .job-top-row { min-height:0; }
+    .job-card .job-top-row > div { min-width:0; }
+    .job-card .job-name-text { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+    .job-card .job-image { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:9px; margin:0 0 8px; background:#e2e8f0; }
+    @media(max-width:650px){.jobs-horizontal-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.job-card{padding:8px;gap:8px}.job-card .job-checkbox{width:16px;height:16px}.job-card .job-name-text{font-size:.82rem}.job-card .job-bottom-row{font-size:.76rem}.screen-body{padding:12px}}
+    .user-box{cursor:pointer}.user-box:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+    .user-detail-card{text-align:center}
+    .user-detail-stat{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 13px;border:1px solid #e2e8f0;border-radius:11px;background:#f8fafc;color:#334155;font-size:.92rem}
+    .user-detail-stat strong{color:#0f172a;text-align:right}
+    .redeem-warning{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:11px 13px;font-size:.86rem;line-height:1.5}
+    .redeem-preview{background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:12px;padding:14px;text-align:center}
+    .redeem-preview strong{display:block;color:#1d4ed8;font-size:1.35rem;margin-top:4px}
+    .btn-redeem{background:linear-gradient(135deg,#059669,#047857);color:white;border:0;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer}
+    .user-next-rank{color:#64748b;font-size:.8rem;margin-top:7px}
+  
+
+    .job-card {
+      position: relative;
+      border: 2px solid #e2e8f0;
+      padding: 16px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .job-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(59, 130, 246, 0.08);
+    }
+
+    .job-card.selected {
+      border-color: #3b82f6;
+      background: linear-gradient(to bottom right, #eff6ff, #ffffff);
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.14);
+    }
+
+    .job-top-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .job-checkbox {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+
+    .job-bottom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+    }
+
+    .screen-footer-bar {
+      padding: 14px 24px;
+      background-color: #ffffff;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .btn-send {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: white;
+      border: none;
+      padding: 11px 22px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-send:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+    }
+
+    /* --- OVERLAY FLOATING WINDOW --- */
+    .floating-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .floating-overlay.open {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .floating-window {
+      background: white;
+      width: 100%;
+      max-width: 700px;
+      max-height: 86vh;
+      border-radius: 18px;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: popScale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .floating-header {
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      color: white;
+      padding: 16px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .floating-body {
+      padding: 20px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .floating-footer {
+      padding: 14px 22px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .select-user-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .select-user-item {
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .select-user-item:hover {
+      border-color: #6ee7b7;
+    }
+
+    .select-user-item.picked {
+      border-color: #10b981;
+      background-color: #ecfdf5;
+    }
+
+    /* --- POPUP ANIMASI SUKSES --- */
+    .popup-card {
+      background: white;
+      max-width: 400px;
+      width: 100%;
+      border-radius: 20px;
+      padding: 30px 24px;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.45);
+      animation: popBounce 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .popup-icon {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+      color: #15803d;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      margin: 0 auto 14px auto;
+      box-shadow: 0 8px 20px rgba(22, 163, 74, 0.25);
+    }
+
+    @keyframes popBounce {
+      0% { transform: scale(0.55); opacity: 0; }
+      80% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes popScale {
+      from { transform: scale(0.94); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* --- HALAMAN USP (GRID KOTAK USER PREMIUM) --- */
+    .user-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 16px;
+      align-content: start;
+    }
+
+    .user-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 20px 14px;
+      text-align: center;
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      transition: all 0.22s ease;
+    }
+
+    .user-box:hover {
+      transform: translateY(-4px);
+      border-color: #f59e0b;
+      box-shadow: 0 12px 24px rgba(245, 158, 11, 0.15);
+    }
+
+    .user-avatar {
+      width: 58px;
+      height: 58px;
+      background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+      color: #0369a1;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 10px auto;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15);
+    }
+
+    .user-name {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #0f172a;
+      margin-bottom: 5px;
+    }
+
+    .user-rank {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #4f46e5;
+      background-color: #eef2ff;
+      border: 1px solid #c7d2fe;
+      padding: 2px 10px;
+      border-radius: 20px;
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+
+    .user-point {
+      font-size: 0.82rem;
+      background: linear-gradient(135deg, #fef3c7, #fde68a);
+      color: #92400e;
+      padding: 5px 12px;
+      border-radius: 20px;
+      display: inline-block;
+      font-weight: 700;
+    }
+
+    /* --- HALAMAN LEADERBOARD --- */
+    .lb-split-layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 18px;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    @media (max-width: 720px) {
+      .lb-split-layout {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+    }
+
+    .lb-sidebar-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lb-box-top {
+      background: linear-gradient(145deg, #fffbeb, #fef3c7);
+      border: 2px solid #f59e0b;
+      padding: 18px;
+      border-radius: 16px;
+      box-shadow: 0 6px 16px rgba(245, 158, 11, 0.12);
+    }
+
+    .lb-box-low {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 18px;
+      border-radius: 16px;
+    }
+
+    .lb-list-scroll {
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: #ffffff;
+      transition: transform 0.15s;
+    }
+
+    .lb-row:hover {
+      transform: translateX(3px);
+    }
+
+    .lb-row.rank-1 {
+      border: 2px solid #f59e0b;
+      background: linear-gradient(to right, #fffbeb, #ffffff);
+    }
+
+    .lb-row.rank-last {
+      border-left: 4px solid #94a3b8;
+      background-color: #f8fafc;
+    }
+
+    .lb-pos {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background-color: #1e293b;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .rank-1 .lb-pos {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+    }
+
+    .badge-status {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-weight: 700;
+      margin-left: 6px;
+      text-transform: uppercase;
+    }
+
+    .badge-high { background-color: #dcfce7; color: #15803d; }
+    .badge-low { background-color: #fee2e2; color: #b91c1c; }
+
+    /* --- SETTING & CUSTOM CONTROL --- */
+    .setting-btn {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: white;
+      border: none;
+      padding: var(--set-pad);
+      font-size: var(--set-font);
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+      transition: all 0.2s;
+    }
+
+    .setting-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-tambah {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25);
+      transition: all 0.2s;
+    }
+
+    .btn-tambah:hover {
+      transform: translateY(-1px);
+    }
+
+    input, select {
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, select:focus {
+      border-color: #3b82f6;
+    }
+
+    .control-grid-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 650px) {
+      .control-grid-2col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .control-box {
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      padding: 18px;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .control-box h4 {
+      margin-bottom: 10px;
+      color: #0f172a;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .rank-tag {
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      color: #4338ca;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: inline-block;
+      margin: 4px 4px 0 0;
+    }
+
+    /* Menu pengaturan bergaya game: tab tetap di satu layar */
+    .settings-tabs{display:flex;gap:9px;flex-wrap:wrap;padding:14px 24px;background:#0f172a;border-bottom:1px solid #263449;flex-shrink:0}
+    .settings-tab{border:1px solid #334155;background:#1e293b;color:#cbd5e1;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer}
+    .settings-tab.active{background:linear-gradient(135deg,#2563eb,#4f46e5);border-color:#60a5fa;color:white;box-shadow:0 5px 16px #2563eb44}
+    .settings-panel{display:none;gap:16px;flex-direction:column}.settings-panel.active{display:flex}
+    .manage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .manage-card{border:1px solid #dbe3ef;border-radius:13px;padding:13px;background:#fff;display:flex;gap:12px;align-items:center;min-width:0}
+    .manage-thumb{width:112px;height:58px;object-fit:cover;border-radius:10px;background:#e2e8f0;flex-shrink:0;display:grid;place-items:center;font-size:25px;overflow:hidden}.manage-thumb img{width:100%;height:100%;object-fit:cover;border-radius:10px}.rank-banner{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-width:100px;padding:5px 10px;border-radius:8px;background:#e2e8f0;color:#1e293b;font-weight:800;vertical-align:middle}.rank-banner img{width:72px;height:30px;object-fit:cover;border-radius:5px}.rank-draw-wrap{display:flex;flex-direction:column;gap:9px;margin-top:12px}.rank-draw-canvas{display:block;width:100%;max-width:640px;height:auto;aspect-ratio:640/220;border:2px dashed #94a3b8;border-radius:12px;background:#fff;touch-action:none;cursor:crosshair}.draw-tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.draw-tools button{padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f1f5f9;font-weight:700;cursor:pointer}
+    .manage-info{min-width:0;flex:1}.manage-info strong{display:block;color:#0f172a;overflow-wrap:anywhere}.manage-info small{color:#64748b}
+    .manage-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+    .btn-delete{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;padding:7px 10px;border-radius:8px;font-weight:800;cursor:pointer}
+    .btn-template{background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;padding:7px 10px;border-radius:8px;font-weight:800;cursor:pointer}
+    .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;align-items:end}
+    .form-field{display:flex;flex-direction:column;gap:6px}.form-field label{font-size:.82rem;font-weight:700;color:#475569}
+    .template-preview{max-width:460px;margin:auto;text-align:center}.template-preview img{display:block;width:100%;max-height:260px;aspect-ratio:16/6;object-fit:cover;border-radius:14px;background:#e2e8f0}.template-placeholder{font-size:64px;padding:25px}
+    @media(max-width:560px){.settings-tabs{padding:10px 14px}.settings-tab{flex:1;padding:9px 7px;font-size:.8rem}.screen-body{padding:15px}}
+  </style>
+</head>
+<body class="cloud-mode">
+
+<style>
+  body.cloud-mode .app-topbar, body.cloud-mode .app-workspace { display:none !important; }
+  #cloudApp { position:fixed; inset:0; z-index:9999; overflow:auto; background:#080d18; color:#e5edf9; font-family:Inter,system-ui,sans-serif; }
+  #cloudApp * { box-sizing:border-box; }
+  .ca-wrap { max-width:1050px; margin:auto; padding:22px; }
+  .ca-card { background:#111b2d; border:1px solid #263650; border-radius:18px; padding:18px; box-shadow:0 14px 35px #0004; }
+  .ca-muted { color:#9aabc4; font-size:.9rem; line-height:1.5; }
+  .ca-btn { border:0; border-radius:11px; padding:11px 15px; background:#2563eb; color:white; font-weight:800; cursor:pointer; }
+  .ca-btn.secondary { background:#26364f; } .ca-btn.good { background:#059669; } .ca-btn.danger { background:#b91c1c; }
+  .ca-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .ca-input { width:100%; border:1px solid #344761; border-radius:10px; padding:12px; background:#0b1423; color:#f8fafc; outline:none; margin:6px 0 12px; }
+  .ca-label { display:block; font-weight:700; font-size:.88rem; color:#cbd8eb; margin-top:8px; }
+  .ca-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:13px; }
+  .ca-job { background:#0b1423; border:1px solid #2a3b55; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .ca-row { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .ca-pill { display:inline-flex; border-radius:30px; padding:5px 10px; font-size:.75rem; font-weight:800; background:#26364f; color:#cbd8eb; }
+  .ca-pill.open { background:#123b32;color:#6ee7b7; } .ca-pill.wait { background:#473511;color:#fcd34d; } .ca-pill.done { background:#1e3a8a;color:#bfdbfe; }
+  .ca-nav { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+  .ca-nav button { background:#17243a; border:1px solid #344761; border-radius:10px; color:#dbeafe; padding:9px 12px; font-weight:700; }
+  .ca-nav button.active { background:#1d4ed8; border-color:#60a5fa; }
+  .ca-hidden { display:none !important; }
+  .ca-toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#14243b; color:white; border:1px solid #395170; padding:12px 16px; border-radius:12px; z-index:10020; max-width:90vw; box-shadow:0 8px 25px #0008; }
+  .ca-table { width:100%; border-collapse:collapse; } .ca-table td,.ca-table th { padding:10px; border-bottom:1px solid #2b3b54; text-align:left; }
+  .ca-rankbar { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid #2b3b54; padding:9px 0; }
+  .ca-top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  .ca-top h1 { font-size:1.35rem; }
+  .ca-notice { background:#1b2a42; border:1px solid #344761; padding:12px; border-radius:12px; color:#cbd8eb; }
+  @media(max-width:600px){ .ca-wrap{padding:13px}.ca-card{padding:14px}.ca-top h1{font-size:1.1rem} }
+</style>
+
+
+<div id="cloudApp">
+  <div class="ca-wrap">
+    <header class="ca-top" style="margin-bottom:18px">
+      <div><div class="ca-pill">APPKU PRO • CLOUD ROOM</div><h1 style="margin-top:8px">Workspace Pekerjaan & USP</h1><div class="ca-muted">JOB CREATE dan JOB SEEKER terhubung lewat room online.</div></div>
+      <div id="caAccount" class="ca-muted">Belum login</div>
+    </header>
+
+    <section id="caSetup" class="ca-card ca-hidden">
+      <h2>Hubungkan Firebase</h2>
+      <p class="ca-muted" style="margin:8px 0 12px">Tempel konfigurasi Web App Firebase dari Project settings → Your apps. Konfigurasi ini bukan password; jangan pernah menaruh service-account key di sini.</p>
+      <label class="ca-label">Firebase Web App config (JSON)</label>
+      <textarea id="caConfig" class="ca-input" rows="7" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+      <button class="ca-btn" onclick="caSaveConfig()">Simpan konfigurasi</button>
+      <p class="ca-muted" style="margin-top:12px">Login Google memerlukan halaman HTTPS atau localhost yang domainnya sudah diizinkan di Firebase Authentication.</p>
+    </section>
+
+    <section id="caLogin" class="ca-card ca-hidden" style="max-width:540px;margin:8vh auto;text-align:center">
+      <div style="font-size:3rem">☁️</div><h2 style="margin:8px 0">Masuk ke AppKu Pro</h2>
+      <p class="ca-muted" style="margin-bottom:18px">Login menggunakan akun Google. Setelah masuk, pilih peran Create atau Seeker.</p>
+      <button class="ca-btn" onclick="caGoogleLogin()">🔐 Login dengan Google</button>
+      <button class="ca-btn secondary" style="margin-left:6px" onclick="caShowSetup()">⚙️ Atur Firebase</button>
+    </section>
+
+    <section id="caChoose" class="ca-card ca-hidden" style="max-width:650px;margin:5vh auto">
+      <h2>Selamat datang, <span id="caWelcomeName"></span></h2>
+      <p class="ca-muted" style="margin:8px 0 18px">Pilih mode yang ingin digunakan.</p>
+      <div class="ca-grid">
+        <button class="ca-card" style="text-align:left;color:white;cursor:pointer" onclick="caShowCreate()"><div style="font-size:2rem">🧑‍💼</div><h3>JOB CREATE</h3><p class="ca-muted">Buat room, pekerjaan, rank, dan setujui hasil kerja.</p></button>
+        <button class="ca-card" style="text-align:left;color:white;cursor:pointer" onclick="caShowJoin()"><div style="font-size:2rem">🧑‍🔧</div><h3>JOB SEEKER</h3><p class="ca-muted">Masuk room, pilih pekerjaan, dan kumpulkan poin.</p></button>
+      </div>
+      <div style="margin-top:14px"><button class="ca-btn secondary" onclick="caLogout()">Keluar akun</button></div>
+    </section>
+
+    <section id="caCreate" class="ca-card ca-hidden" style="max-width:600px;margin:4vh auto">
+      <div class="ca-row"><h2>Buat Room Baru</h2><button class="ca-btn secondary" onclick="caBackChoose()">Kembali</button></div>
+      <label class="ca-label">Nama room</label><input id="caRoomName" class="ca-input" placeholder="Contoh: Tim USP Kelas">
+      <button class="ca-btn" onclick="caCreateRoom()">＋ Buat Room ID</button>
+      <div id="caCreatedRoom" class="ca-notice ca-hidden" style="margin-top:14px"></div>
+    </section>
+
+    <section id="caJoin" class="ca-card ca-hidden" style="max-width:600px;margin:4vh auto">
+      <div class="ca-row"><h2>Gabung Room</h2><button class="ca-btn secondary" onclick="caBackChoose()">Kembali</button></div>
+      <label class="ca-label">Room ID dari Create</label><input id="caRoomIdInput" class="ca-input" placeholder="Masukkan Room ID" maxlength="8" style="text-transform:uppercase">
+      <button class="ca-btn" onclick="caJoinRoom()">Gabung Room</button>
+    </section>
+
+    <section id="caWorkspace" class="ca-hidden">
+      <div class="ca-card">
+        <div class="ca-top"><div><div class="ca-pill" id="caRolePill"></div><h2 id="caRoomTitle" style="margin-top:7px">Room</h2><div class="ca-muted">Room ID: <strong id="caRoomIdLabel"></strong></div></div><div><button class="ca-btn secondary" onclick="caBackChoose()">Ganti mode</button> <button class="ca-btn danger" onclick="caLeaveRoom()">Keluar room</button></div></div>
+        <div id="caWalletSummary" class="ca-notice ca-hidden" style="margin-top:14px"></div>
+      </div>
+      <nav class="ca-nav" id="caTabs"></nav>
+      <div id="caPanelJobs" class="ca-card"></div>
+      <div id="caPanelRequests" class="ca-card ca-hidden"></div>
+      <div id="caPanelRanks" class="ca-card ca-hidden"></div>
+      <div id="caPanelBoard" class="ca-card ca-hidden"></div>
+      <div id="caPanelWallet" class="ca-card ca-hidden"></div>
+      <div id="caPanelNotifications" class="ca-card ca-hidden"></div>
+    </section>
+    <div id="caLoading" class="ca-muted" style="text-align:center;padding:40px">Memuat AppKu Pro…</div>
+  </div>
+  <div id="caToast" class="ca-toast ca-hidden"></div>
+</div>
+
+
+  <!-- TOP BAR APK DENGAN TOMBOL KEMBALI -->
+  <header class="app-topbar">
+    <div class="topbar-left">
+      <button id="btnKembali" class="btn-back" onclick="kembaliKeMenu()">
+        ← Kembali
+      </button>
+      <div class="app-title" id="topbarJudul">
+        <span class="brand-dot"></span> Menu Utama
+      </div>
+    </div>
+    <div class="topbar-stats">
+      <div class="stat-chip" id="statUserCount">👥 3 User</div>
+      <div class="stat-chip" id="statJobCount">💼 4 Tugas</div>
+    </div>
+  </header>
+
+  <!-- AREA LAYAR OVERLAY (SE-LAYAR PENUH) -->
+  <main class="app-workspace">
+
+    <!-- LAYAR PERTAMA (HOME MENU OVERLAY) -->
+    <section id="menuUtama" class="overlay-screen home-menu-screen active">
+      <div class="home-header-badge">Workspace App</div>
+      <div class="home-welcome">
+        <h1>Menu Utama</h1>
+        <p>Pilih modul di bawah untuk mengelola user, tugas, dan peringkat USP</p>
+      </div>
+
+      <div class="home-menu-grid">
+        <button class="menu-tile-btn" onclick="bukaLayar('usp', '⭐ USP (User)')">
+          <div class="tile-icon-wrap icon-usp">⭐</div>
+          <span id="labelTileUsp">USP (User)</span>
+          <span class="tile-sub">Kotak user, ikon & saldo poin</span>
+        </button>
+
+        <button class="menu-tile-btn" onclick="bukaLayar('leaderboard', '🏆 Leaderboard USP')">
+          <div class="tile-icon-wrap icon-lb">🏆</div>
+          <span id="labelTileLeaderboard">Leaderboard USP</span>
+          <span class="tile-sub">Peringkat tertinggi & terendah</span>
+        </button>
+
+        <button class="menu-tile-btn" onclick="bukaLayar('pekerjaan', '💼 Pekerjaan')">
+          <div class="tile-icon-wrap icon-job">💼</div>
+          <span id="labelTileKerja">Pekerjaan</span>
+          <span class="tile-sub">Pilih tugas & kirim ke user</span>
+        </button>
+
+        <button class="menu-tile-btn" onclick="bukaLayar('settingan', '⚙️ Settingan')">
+          <div class="tile-icon-wrap icon-set">⚙️</div>
+          <span id="labelTileSetting">Settingan</span>
+          <span class="tile-sub">Custom control, tugas & rank</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- OVERLAY 1: PEKERJAAN -->
+    <section id="pekerjaan" class="overlay-screen">
+      <div class="screen-header">
+        <div class="screen-header-title">
+          <h2>💼 Daftar Pekerjaan</h2>
+          <small>Pilih satu atau lebih pekerjaan untuk dikirimkan poinnya ke user</small>
+        </div>
+        <button class="btn-header-back" onclick="kembaliKeMenu()">← Kembali ke Menu</button>
+      </div>
+
+      <div class="screen-body">
+        <div id="daftarPekerjaanList" class="jobs-horizontal-grid"></div>
+      </div>
+
+      <div class="screen-footer-bar">
+        <div>
+          <strong id="infoPekerjaanTerpilih" style="color:#0f172a;">0 pekerjaan dipilih</strong>
+          <span id="infoTotalPoinTerpilih" style="color: #b45309; font-weight: 700; margin-left: 6px;">(Total: +0 USP)</span>
+        </div>
+        <button class="btn-send" onclick="bukaOverlayPilihUser()">📤 Send to User</button>
+      </div>
+    </section>
+
+    <!-- OVERLAY 2: USP (USER) -->
+    <section id="usp" class="overlay-screen">
+      <div class="screen-header">
+        <div class="screen-header-title">
+          <h2>⭐ Daftar User & USP</h2>
+          <small>Kelola anggota beserta perolehan rank dan saldo poin USP</small>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn-tambah" onclick="bukaOverlayTambahUser()">+ Tambah User</button>
+          <button class="btn-header-back" onclick="kembaliKeMenu()">← Kembali</button>
+        </div>
+      </div>
+
+      <div class="screen-body">
+        <div id="daftarKotakUser" class="user-grid"></div>
+      </div>
+    </section>
+
+    <!-- OVERLAY 3: LEADERBOARD USP -->
+    <section id="leaderboard" class="overlay-screen">
+      <div class="screen-header">
+        <div class="screen-header-title">
+          <h2>🏆 Leaderboard Peringkat USP</h2>
+          <small>Peringkat diurutkan otomatis dari skor tertinggi ke terendah</small>
+        </div>
+        <button class="btn-header-back" onclick="kembaliKeMenu()">← Kembali ke Menu</button>
+      </div>
+
+      <div class="screen-body">
+        <div class="lb-split-layout">
+          <div id="ringkasanLeaderboard" class="lb-sidebar-cards"></div>
+          <div id="daftarLeaderboard" class="lb-list-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY 4: SETTINGAN - SEMUA TAB BERGANTI DI LAYAR YANG SAMA -->
+    <section id="settingan" class="overlay-screen">
+      <div class="screen-header">
+        <div class="screen-header-title"><h2>⚙️ Pengaturan Aplikasi</h2><small>Pilih kategori pengaturan seperti menu di dalam game</small></div>
+        <button class="btn-header-back" onclick="kembaliKeMenu()">← Kembali</button>
+      </div>
+      <nav class="settings-tabs">
+        <button class="settings-tab active" onclick="bukaTabSetting('tampilan',this)">🎨 Tampilan</button>
+        <button class="settings-tab" onclick="bukaTabSetting('kelolaPekerjaan',this)">💼 Pekerjaan</button>
+        <button class="settings-tab" onclick="bukaTabSetting('kelolaRank',this)">🏆 Rank</button>
+      </nav>
+      <div class="screen-body">
+        <div id="tab-tampilan" class="settings-panel active">
+          <div class="control-box">
+            <h4>🎛️ Ukuran Menu</h4>
+            <div class="form-row">
+              <div class="form-field"><label>Ukuran tombol menu</label><select id="ukuranMenu" onchange="ubahUkuranTombol()"><option value="kecil">Kecil</option><option value="sedang" selected>Sedang</option><option value="besar">Besar</option></select></div>
+              <div class="form-field"><label>Ukuran tombol setting</label><select id="ukuranSetting" onchange="ubahUkuranTombol()"><option value="kecil">Kecil</option><option value="sedang" selected>Sedang</option><option value="besar">Besar</option></select></div>
+            </div>
+          </div>
+          <div class="control-box">
+            <h4>✏️ Nama Tombol Menu</h4>
+            <div class="form-row">
+              <input type="text" id="labelMenuUsp" placeholder="Nama menu USP">
+              <input type="text" id="labelMenuLeaderboard" placeholder="Nama menu Leaderboard">
+              <input type="text" id="labelMenuKerja" placeholder="Nama menu Pekerjaan">
+              <button class="btn-send" onclick="updateLabelMenu()">Terapkan</button>
+            </div>
+          </div>
+        </div>
+        <div id="tab-kelolaPekerjaan" class="settings-panel">
+          <div class="control-box">
+            <h4>➕ Tambah Pekerjaan</h4>
+            <div class="form-row">
+              <div class="form-field"><label>Nama pekerjaan</label><input id="namaPekerjaanBaru" type="text" placeholder="Contoh: Membuat laporan"></div>
+              <div class="form-field"><label>Poin USP</label><input id="poinPekerjaanBaru" type="number" min="1" placeholder="Jumlah poin"></div>
+              <div class="form-field"><label>Gambar pekerjaan</label><input id="gambarPekerjaanBaru" type="file" accept="image/*"></div>
+              <button class="btn-tambah" onclick="tambahPekerjaanBaru()">+ Tambah</button>
+            </div>
+          </div>
+          <div class="control-box"><h4>📋 Daftar Pekerjaan</h4><div id="kelolaPekerjaanList" class="manage-grid"></div></div>
+        </div>
+        <div id="tab-kelolaRank" class="settings-panel">
+          <div class="control-box">
+            <h4>➕ Tambah Rank</h4>
+            <div class="form-row">
+              <div class="form-field"><label>Nama rank</label><input id="namaRankBaru" type="text" placeholder="Contoh: Diamond"></div>
+              <div class="form-field"><label>Minimal poin USP</label><input id="minPoinRank" type="number" min="0" placeholder="Minimal poin"></div>
+              <div class="form-field"><label>Gambar rank (opsional)</label><input id="gambarRankBaru" type="file" accept="image/*"></div>
+              <button class="btn-tambah" onclick="tambahRankBaru()">+ Tambah</button>
+            </div>
+          </div>
+          <div class="control-box">
+            <h4>✏️ Gambar Rank Sendiri</h4>
+            <p style="font-size:.84rem;color:#64748b;margin-bottom:8px">Gambar rank berbentuk persegi panjang/banner. Bisa menggambar langsung atau memilih gambar dari galeri.</p>
+            <div class="rank-draw-wrap">
+              <canvas id="rankDrawCanvas" class="rank-draw-canvas" width="640" height="220" aria-label="Area menggambar banner rank"></canvas>
+              <div class="draw-tools">
+                <label style="font-weight:700;color:#475569">Warna <input type="color" id="rankDrawColor" value="#2563eb" style="width:48px;height:36px;padding:2px"></label>
+                <label style="font-weight:700;color:#475569">Ukuran <input type="range" id="rankDrawSize" min="2" max="32" value="8"></label>
+                <button type="button" onclick="hapusGambarRank()">🧹 Bersihkan</button>
+              </div>
+              <small style="color:#64748b">Coret atau tulis di area banner di atas. Hasil gambar akan dipakai saat menekan Tambah Rank.</small>
+            </div>
+          </div>
+          <div class="control-box"><h4>🏆 Daftar Rank</h4><div id="kelolaRankList" class="manage-grid"></div><div id="previewRankSetting" style="margin-top:12px"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- === FLOATING OVERLAY WINDOW 1: PILIH USER PENERIMA POIN === -->
+    <div id="overlayPilihUser" class="floating-overlay">
+      <div class="floating-window">
+        <div class="floating-header">
+          <span>👥 Pilih User Penerima Poin (Bisa lebih dari satu)</span>
+          <button onclick="tutupOverlay('overlayPilihUser')" style="background:none; border:none; color:white; font-weight:bold; cursor:pointer; font-size:1.1rem;">✕</button>
+        </div>
+        <div class="floating-body">
+          <div id="gridPilihUser" class="select-user-grid"></div>
+        </div>
+        <div class="floating-footer">
+          <button onclick="tutupOverlay('overlayPilihUser')" style="padding:9px 16px; border:1px solid #cbd5e1; background:white; border-radius:9px; cursor:pointer; font-weight:600;">Batal</button>
+          <button class="btn-tambah" onclick="prosesKirimPoin()">✅ Selesai</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === FLOATING OVERLAY WINDOW 2: TAMBAH USER BARU === -->
+    <div id="overlayTambahUser" class="floating-overlay">
+      <div class="floating-window" style="max-width: 440px;">
+        <div class="floating-header">
+          <span>👤 Tambah User Baru</span>
+          <button onclick="tutupOverlay('overlayTambahUser')" style="background:none; border:none; color:white; font-weight:bold; cursor:pointer; font-size:1.1rem;">✕</button>
+        </div>
+        <div class="floating-body">
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <label style="font-size:0.85rem; font-weight:700; color:#334155;">Nama User</label>
+            <input type="text" id="inputNamaUser" placeholder="Masukkan nama user...">
+          </div>
+          
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <label style="font-size:0.85rem; font-weight:700; color:#334155;">Poin Awal (USP)</label>
+            <input type="number" id="inputPoinUser" value="0">
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            <label style="font-size:0.85rem; font-weight:700; color:#334155;">Rank Awal</label>
+            <select id="pilihRankUser"></select>
+          </div>
+        </div>
+        <div class="floating-footer">
+          <button onclick="tutupOverlay('overlayTambahUser')" style="padding:9px 16px; border:1px solid #cbd5e1; background:white; border-radius:9px; cursor:pointer; font-weight:600;">Batal</button>
+          <button class="btn-tambah" onclick="simpanUserBaru()">Simpan User</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- === FLOATING OVERLAY WINDOW 3: FRAME CUSTOM CONTROL === -->
+    <div id="overlayCustomControl" class="floating-overlay">
+      <div class="floating-window" style="max-width: 750px;">
+        <div class="floating-header" style="background: linear-gradient(135deg, #2563eb, #1d4ed8);">
+          <span>🎛️ Frame Custom Control</span>
+          <button onclick="tutupOverlay('overlayCustomControl')" style="background:rgba(255,255,255,0.2); border:none; color:white; padding:5px 12px; border-radius:7px; font-weight:bold; cursor:pointer;">Tutup ✕</button>
+        </div>
+        <div class="floating-body">
+          <div class="control-grid-2col">
+            <!-- Tambah Pekerjaan -->
+            <div class="control-box">
+              <h4>💼 Tambahan Pekerjaan & Poin</h4>
+              <div style="display:flex; flex-direction:column; gap:9px;">
+                <input type="text" id="namaPekerjaanBaru" placeholder="Nama pekerjaan...">
+                <input type="number" id="poinPekerjaanBaru" placeholder="Jumlah poin USP">
+                <button class="btn-tambah" onclick="tambahPekerjaanBaru()">+ Tambah Pekerjaan</button>
+              </div>
+            </div>
+
+            <!-- Tambah Rank -->
+            <div class="control-box">
+              <h4>🏆 Tambahan Rank User</h4>
+              <div style="display:flex; flex-direction:column; gap:9px;">
+                <input type="text" id="namaRankBaru" placeholder="Nama Rank (cth: Diamond)">
+                <input type="number" id="minPoinRank" placeholder="Min. Poin USP">
+                <button class="btn-tambah" onclick="tambahRankBaru()">+ Tambah Rank</button>
+              </div>
+              <div id="daftarRankTersedia" style="margin-top:8px;"></div>
+            </div>
+          </div>
+
+          <!-- Custom Ukuran & Label Tombol -->
+          <div class="control-box">
+            <h4>🎨 Custom Tombol Menu & Ukuran Tombol Setting</h4>
+            <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+              <div>
+                <small style="font-weight:600; color:#475569;">Ukuran Tombol Menu:</small>
+                <select id="ukuranMenu" onchange="ubahUkuranTombol()">
+                  <option value="kecil">Kecil</option>
+                  <option value="sedang" selected>Sedang</option>
+                  <option value="besar">Besar</option>
+                </select>
+              </div>
+              <div>
+                <small style="font-weight:600; color:#475569;">Ukuran Tombol Setting:</small>
+                <select id="ukuranSetting" onchange="ubahUkuranTombol()">
+                  <option value="kecil">Kecil</option>
+                  <option value="sedang" selected>Sedang</option>
+                  <option value="besar">Besar</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="labelMenuUsp" placeholder="Nama menu USP" style="flex:1; min-width:120px;">
+              <input type="text" id="labelMenuLeaderboard" placeholder="Nama menu Leaderboard" style="flex:1; min-width:120px;">
+              <input type="text" id="labelMenuKerja" placeholder="Nama menu Pekerjaan" style="flex:1; min-width:120px;">
+              <button class="btn-send" onclick="updateLabelMenu()">Terapkan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETAIL USER DAN PENARIKAN POIN -->
+    <div id="overlayDetailUser" class="floating-overlay"><div class="floating-window" style="max-width:440px">
+      <div class="floating-header"><span>👤 Status User</span><button onclick="tutupOverlay('overlayDetailUser')" style="background:none;border:0;color:white;font-size:1.2rem;cursor:pointer">✕</button></div>
+      <div class="floating-body">
+        <div class="user-detail-card"><div style="font-size:2.4rem">👤</div><h2 id="detailUserNama" style="color:#0f172a;margin:4px 0 10px"></h2><div id="detailUserRank" style="margin-bottom:12px;font-weight:800"></div></div>
+        <div class="user-detail-stat"><span>Saldo poin tersedia</span><strong id="detailUserSaldo">0 USP</strong></div>
+        <div class="user-detail-stat"><span>Total poin terkumpul</span><strong id="detailUserTotal">0 USP</strong></div>
+        <div id="detailUserNextRank" class="user-next-rank"></div>
+        <button class="btn-redeem" onclick="bukaTarikPoin()">💸 Tarik Poin</button>
+      </div><div class="floating-footer"><button class="btn-send" onclick="tutupOverlay('overlayDetailUser')">Tutup</button></div>
+    </div></div>
+    <div id="overlayTarikPoin" class="floating-overlay"><div class="floating-window" style="max-width:390px">
+      <div class="floating-header"><span>💸 Tarik Poin</span><button onclick="tutupOverlay('overlayTarikPoin')" style="background:none;border:0;color:white;font-size:1.2rem;cursor:pointer">✕</button></div>
+      <div class="floating-body">
+        <div id="infoSaldoTarik" style="font-size:.84rem;color:#64748b;font-weight:700"></div>
+        <label for="jumlahTarikPoin" style="font-weight:800;color:#334155">Jumlah poin yang ditarik</label>
+        <input id="jumlahTarikPoin" type="number" min="1" step="1" placeholder="Contoh: 5700" oninput="updatePreviewTarikPoin()">
+        <div class="redeem-preview"><span style="color:#475569;font-size:.86rem">Nilai uang (dibulatkan ke ribuan terdekat)</span><strong id="previewRupiahTarik">Rp0</strong><small id="previewPoinTarik" style="color:#64748b">0 USP</small></div>
+        <div class="redeem-warning">🍬 Pengingat: gunakan untuk jajan kecil atau membeli permen secukupnya. Pastikan jumlah poin benar sebelum konfirmasi.</div>
+      </div><div class="floating-footer">
+        <button onclick="tutupOverlay('overlayTarikPoin')" style="padding:9px 16px;border:1px solid #cbd5e1;background:white;border-radius:9px;cursor:pointer;font-weight:700">Batal</button>
+        <button class="btn-redeem" onclick="konfirmasiTarikPoin()">✅ Confirm</button>
+      </div>
+    </div></div>
+
+    <div id="overlayTemplate" class="floating-overlay"><div class="floating-window" style="max-width:500px"><div class="floating-header"><span id="templateTitle">👁️ Lihat Template</span><button onclick="tutupOverlay('overlayTemplate')" style="background:none;border:0;color:white;font-size:1.2rem;cursor:pointer">✕</button></div><div class="floating-body"><div id="templateContent" class="template-preview"></div></div><div class="floating-footer"><button class="btn-send" onclick="tutupOverlay('overlayTemplate')">Tutup</button></div></div></div>
+
+    <!-- === FLOATING POPUP ANIMASI SUKSES === -->
+    <div id="popupSukses" class="floating-overlay">
+      <div class="popup-card">
+        <div class="popup-icon">✓</div>
+        <div style="font-size:1.35rem; font-weight:800; color:#0f172a; margin-bottom:8px;">Berhasil Dikirim!</div>
+        <div id="popupPesanDetail" style="color:#475569; font-size:0.95rem; line-height:1.5; margin-bottom:14px;"></div>
+        <div id="popupBadgePoin" class="user-point" style="font-size:1.05rem; padding:7px 18px; margin-bottom:20px;"></div><br>
+        <button class="btn-send" style="width:100%; justify-content:center;" onclick="tutupOverlay('popupSukses')">OK, Mantap!</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    let daftarUser = [
+      { id: 1, nama: "Budi Santoso", poin: 1250, rank: "Gold" },
+      { id: 2, nama: "Siti Aminah", poin: 850, rank: "Silver" },
+      { id: 3, nama: "Andi Pratama", poin: 200, rank: "Bronze" }
+    ];
+
+    let daftarPekerjaan = [
+      { id: 101, nama: "Verifikasi Data Harian", poin: 50, gambar: "" },
+      { id: 102, nama: "Selesaikan Survei Singkat", poin: 100, gambar: "" },
+      { id: 103, nama: "Laporan Evaluasi Mingguan", poin: 250, gambar: "" },
+      { id: 104, nama: "Audit Kualitas Sistem", poin: 300, gambar: "" }
+    ];
+
+    let daftarRank = [
+      { nama: "Bronze", minPoin: 0, gambar: "" },
+      { nama: "Silver", minPoin: 500, gambar: "" },
+      { nama: "Gold", minPoin: 1000, gambar: "" }
+    ];
+
+    daftarUser.forEach(user => { if (!Number.isFinite(Number(user.totalPoin))) user.totalPoin = Number(user.poin) || 0; });
+    let pekerjaanTerpilihIds = new Set();
+    let userTerpilihIds = new Set();
+    let userDetailAktifId = null;
+
+    function updateTopStats() {
+      document.getElementById('statUserCount').textContent = `👥 ${daftarUser.length} User`;
+      document.getElementById('statJobCount').textContent = `💼 ${daftarPekerjaan.length} Tugas`;
+    }
+
+    function hitungRankOtomatis(poin, rankSaatIni) {
+      let rankTerbaik = rankSaatIni;
+      const sortedRanks = [...daftarRank].sort((a, b) => b.minPoin - a.minPoin);
+      for (let r of sortedRanks) {
+        if (poin >= r.minPoin) {
+          rankTerbaik = r.nama;
+          break;
+        }
+      }
+      return rankTerbaik;
+    }
+
+    // Rank berdasarkan total poin yang pernah dikumpulkan; penarikan hanya mengurangi saldo.
+    function teksRankBerikutnya(user) {
+      const total=Number(user.totalPoin ?? user.poin)||0;
+      const next=[...daftarRank].sort((a,b)=>Number(a.minPoin)-Number(b.minPoin)).find(r=>Number(r.minPoin)>total);
+      return next ? `Rank berikutnya: ${next.nama} • ${Math.max(0,Number(next.minPoin)-total).toLocaleString('id-ID')} USP lagi` : 'Rank tertinggi tercapai';
+    }
+    function formatRupiahDibulatkan(poin) {
+      const rupiah=Math.round(Math.max(0,Number(poin)||0)/1000)*1000;
+      return 'Rp'+rupiah.toLocaleString('id-ID');
+    }
+    function bukaDetailUser(id) {
+      const user=daftarUser.find(u=>u.id===id); if(!user)return;
+      userDetailAktifId=id;
+      const rank=daftarRank.find(r=>r.nama===user.rank);
+      document.getElementById('detailUserNama').textContent=user.nama;
+      document.getElementById('detailUserRank').innerHTML=rank&&rank.gambar?`<span class="rank-banner"><img src="${rank.gambar}" alt="">${user.rank}</span>`:`🏆 ${user.rank}`;
+      document.getElementById('detailUserSaldo').textContent=`${Number(user.poin).toLocaleString('id-ID')} USP`;
+      document.getElementById('detailUserTotal').textContent=`${Number(user.totalPoin??user.poin).toLocaleString('id-ID')} USP`;
+      document.getElementById('detailUserNextRank').textContent=teksRankBerikutnya(user);
+      document.getElementById('jumlahTarikPoin').value=''; updatePreviewTarikPoin();
+      document.getElementById('overlayDetailUser').classList.add('open');
+    }
+    function updatePreviewTarikPoin() {
+      const user=daftarUser.find(u=>u.id===userDetailAktifId), input=document.getElementById('jumlahTarikPoin'); if(!user||!input)return;
+      const jumlah=Math.max(0,Math.floor(Number(input.value)||0));
+      document.getElementById('previewPoinTarik').textContent=`${jumlah.toLocaleString('id-ID')} USP`;
+      document.getElementById('previewRupiahTarik').textContent=formatRupiahDibulatkan(jumlah);
+      document.getElementById('infoSaldoTarik').textContent=`Saldo tersedia: ${Number(user.poin).toLocaleString('id-ID')} USP`;
+    }
+    function bukaTarikPoin() {
+      const user=daftarUser.find(u=>u.id===userDetailAktifId); if(!user)return;
+      document.getElementById('jumlahTarikPoin').value=Number(user.poin)>0?Number(user.poin):'';
+      updatePreviewTarikPoin(); document.getElementById('overlayTarikPoin').classList.add('open');
+    }
+    function konfirmasiTarikPoin() {
+      const user=daftarUser.find(u=>u.id===userDetailAktifId), jumlah=Math.floor(Number(document.getElementById('jumlahTarikPoin').value));
+      if(!user)return;
+      if(!Number.isFinite(jumlah)||jumlah<=0){alert('Masukkan jumlah poin yang ingin ditarik.');return;}
+      if(jumlah>Number(user.poin)){alert('Saldo poin tidak mencukupi.');return;}
+      const nilai=formatRupiahDibulatkan(jumlah);
+      if(!confirm(`Tarik ${jumlah.toLocaleString('id-ID')} USP menjadi ${nilai}?\n\nPengingat: gunakan untuk jajan kecil atau membeli permen secukupnya.\nRank tetap mengikuti total poin yang pernah dikumpulkan.`))return;
+      user.poin-=jumlah; tutupOverlay('overlayTarikPoin');
+      document.getElementById('detailUserSaldo').textContent=`${Number(user.poin).toLocaleString('id-ID')} USP`;
+      renderUserGrid();renderLeaderboard();updateTopStats();
+      alert(`Penarikan berhasil!\n${jumlah.toLocaleString('id-ID')} USP = ${nilai}.\nSisa saldo: ${Number(user.poin).toLocaleString('id-ID')} USP.`);
+    }
+
+    // --- NAVIGASI MENU PERTAMA & TOMBOL KEMBALI ---
+    function bukaLayar(idLayar, judulLayar) {
+      document.querySelectorAll('.overlay-screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(idLayar).classList.add('active');
+
+      document.getElementById('btnKembali').classList.add('visible');
+      document.getElementById('topbarJudul').innerHTML = `<span class="brand-dot"></span> ${judulLayar}`;
+
+      if (idLayar === 'leaderboard') renderLeaderboard();
+      if (idLayar === 'pekerjaan') renderPekerjaan();
+      if (idLayar === 'usp') renderUserGrid();
+      if (idLayar === 'settingan') { bukaTabSetting('tampilan', document.querySelector('.settings-tab')); renderPengelolaan(); }
+    }
+
+    function kembaliKeMenu() {
+      document.querySelectorAll('.floating-overlay').forEach(el => el.classList.remove('open'));
+      document.querySelectorAll('.overlay-screen').forEach(el => el.classList.remove('active'));
+      document.getElementById('menuUtama').classList.add('active');
+
+      document.getElementById('btnKembali').classList.remove('visible');
+      document.getElementById('topbarJudul').innerHTML = `<span class="brand-dot"></span> Menu Utama`;
+    }
+
+    function tutupOverlay(idOverlay) {
+      document.getElementById(idOverlay).classList.remove('open');
+    }
+
+    // 1. PEKERJAAN
+    function renderPekerjaan() {
+      const wadah = document.getElementById('daftarPekerjaanList');
+      wadah.innerHTML = "";
+
+      daftarPekerjaan.forEach((job, idx) => {
+        const isChecked = pekerjaanTerpilihIds.has(job.id);
+        const card = document.createElement('div');
+        card.className = `job-card ${isChecked ? 'selected' : ''}`;
+        card.onclick = () => togglePilihPekerjaan(job.id);
+
+        card.innerHTML = `
+          <div class="job-top-row">
+            <input type="checkbox" class="job-checkbox" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation(); togglePilihPekerjaan(${job.id})">
+            <div style="flex:1">
+              <div style="font-size:.72rem;color:#64748b;font-weight:700;letter-spacing:.04em">TUGAS #${idx + 1}</div>
+              ${job.gambar ? `<img class="job-image" src="${job.gambar}" alt="Gambar ${job.nama}">` : `<div class="job-image" style="display:grid;place-items:center;font-size:2rem">💼</div>`}
+              <div class="job-name-text" style="font-weight:800;color:#0f172a;line-height:1.3">${job.nama}</div>
+            </div>
+          </div>
+          <div class="job-bottom-row">
+            <small style="color:#64748b; font-weight:600;">Reward</small>
+            <span class="user-point">+${Number(job.poin).toLocaleString('id-ID')} USP</span>
+          </div>
+        `;
+        wadah.appendChild(card);
+      });
+
+      let totalPoin = 0;
+      daftarPekerjaan.forEach(j => {
+        if (pekerjaanTerpilihIds.has(j.id)) totalPoin += Number(j.poin);
+      });
+      document.getElementById('infoPekerjaanTerpilih').textContent = `${pekerjaanTerpilihIds.size} pekerjaan dipilih`;
+      document.getElementById('infoTotalPoinTerpilih').textContent = `(Total: +${totalPoin.toLocaleString('id-ID')} USP)`;
+      updateTopStats();
+    }
+
+    function togglePilihPekerjaan(idJob) {
+      if (pekerjaanTerpilihIds.has(idJob)) pekerjaanTerpilihIds.delete(idJob);
+      else pekerjaanTerpilihIds.add(idJob);
+      renderPekerjaan();
+    }
+
+    // 2. OVERLAY PILIH USER & SEND
+    function bukaOverlayPilihUser() {
+      if (pekerjaanTerpilihIds.size === 0) {
+        alert("Pilih minimal 1 pekerjaan terlebih dahulu!");
+        return;
+      }
+      userTerpilihIds.clear();
+      renderGridPilihUser();
+      document.getElementById('overlayPilihUser').classList.add('open');
+    }
+
+    function renderGridPilihUser() {
+      const wadah = document.getElementById('gridPilihUser');
+      wadah.innerHTML = "";
+
+      daftarUser.forEach(user => {
+        const isPicked = userTerpilihIds.has(user.id);
+        const item = document.createElement('div');
+        item.className = `select-user-item ${isPicked ? 'picked' : ''}`;
+        item.onclick = () => {
+          if (userTerpilihIds.has(user.id)) userTerpilihIds.delete(user.id);
+          else userTerpilihIds.add(user.id);
+          renderGridPilihUser();
+        };
+
+        item.innerHTML = `
+          <input type="checkbox" ${isPicked ? 'checked' : ''} style="width:18px; height:18px; accent-color:#10b981;" onclick="event.stopPropagation(); this.parentElement.click();">
+          <div>
+            <div style="font-size:0.92rem; color:#0f172a; font-weight:700;">${user.nama}</div>
+            <small style="color:#64748b;">⭐ ${user.poin.toLocaleString('id-ID')} USP</small>
+          </div>
+        `;
+        wadah.appendChild(item);
+      });
+    }
+
+    function prosesKirimPoin() {
+      if (userTerpilihIds.size === 0) {
+        alert("Pilih minimal 1 user penerima!");
+        return;
+      }
+
+      let poinDidapat = 0;
+      daftarPekerjaan.forEach(j => {
+        if (pekerjaanTerpilihIds.has(j.id)) poinDidapat += Number(j.poin);
+      });
+
+      const jumlahUser = userTerpilihIds.size;
+      const jumlahTugas = pekerjaanTerpilihIds.size;
+
+      daftarUser.forEach(user => {
+        if (userTerpilihIds.has(user.id)) {
+          user.poin += poinDidapat;
+          user.totalPoin = Number(user.totalPoin ?? (user.poin - poinDidapat)) + poinDidapat;
+          user.rank = hitungRankOtomatis(user.totalPoin, user.rank);
+        }
+      });
+
+      pekerjaanTerpilihIds.clear();
+      userTerpilihIds.clear();
+      tutupOverlay('overlayPilihUser');
+      renderPekerjaan();
+      renderUserGrid();
+      renderLeaderboard();
+
+      document.getElementById('popupPesanDetail').innerHTML = `
+        Sudah ditambahkan ke <strong>${jumlahUser} user</strong><br>
+        dari <strong>${jumlahTugas} pekerjaan</strong> yang dipilih.
+      `;
+      document.getElementById('popupBadgePoin').textContent = `+${poinDidapat.toLocaleString('id-ID')} USP / User`;
+      document.getElementById('popupSukses').classList.add('open');
+    }
+
+    // 3. USP & TAMBAH USER
+    function bukaOverlayTambahUser() {
+      document.getElementById('overlayTambahUser').classList.add('open');
+    }
+
+    function simpanUserBaru() {
+      const nama = document.getElementById('inputNamaUser').value.trim();
+      const poin = Number(document.getElementById('inputPoinUser').value) || 0;
+      const rank = document.getElementById('pilihRankUser').value;
+
+      if (!nama) {
+        alert("Nama user tidak boleh kosong!");
+        return;
+      }
+
+      daftarUser.push({ id: Date.now(), nama, poin, totalPoin:poin, rank:hitungRankOtomatis(poin,rank) });
+      renderUserGrid();
+      renderLeaderboard();
+      updateTopStats();
+
+      document.getElementById('inputNamaUser').value = "";
+      document.getElementById('inputPoinUser').value = "0";
+      tutupOverlay('overlayTambahUser');
+    }
+
+    function renderUserGrid() {
+      const wadah = document.getElementById('daftarKotakUser');
+      wadah.innerHTML = "";
+
+      daftarUser.forEach(user => {
+        const kotak = document.createElement('div');
+        kotak.className = 'user-box';
+        kotak.setAttribute('role','button'); kotak.setAttribute('tabindex','0');
+        kotak.setAttribute('aria-label',`Lihat status ${user.nama}`);
+        kotak.onclick=()=>bukaDetailUser(user.id);
+        kotak.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bukaDetailUser(user.id);}};
+        kotak.innerHTML = `
+          <div class="user-avatar">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+            </svg>
+          </div>
+          <div class="user-name">${user.nama}</div>
+          <div class="user-rank">${(daftarRank.find(r => r.nama === user.rank)?.gambar) ? `<span class="rank-banner"><img src="${daftarRank.find(r => r.nama === user.rank).gambar}" alt="">${user.rank}</span>` : "🏆 " + user.rank}</div><br>
+          <div class="user-point">⭐ ${Number(user.poin).toLocaleString('id-ID')} USP</div>
+          <div class="user-next-rank">${teksRankBerikutnya(user)}</div>
+          <div style="font-size:.72rem;color:#2563eb;font-weight:800;margin-top:8px">Ketuk untuk detail & tarik poin</div>
+        `;
+        wadah.appendChild(kotak);
+      });
+    }
+
+    // 4. LEADERBOARD
+    function renderLeaderboard() {
+      const wadahList = document.getElementById('daftarLeaderboard');
+      const wadahRingkasan = document.getElementById('ringkasanLeaderboard');
+      wadahList.innerHTML = "";
+      wadahRingkasan.innerHTML = "";
+
+      if (daftarUser.length === 0) return;
+
+      const urutUser = [...daftarUser].sort((a, b) => b.poin - a.poin);
+      const tertinggi = urutUser[0];
+      const terendah = urutUser[urutUser.length - 1];
+
+      wadahRingkasan.innerHTML = `
+        <div class="lb-box-top">
+          <small style="color: #92400e; font-weight: 800; letter-spacing:0.03em;">👑 PERINGKAT TERTINGGI</small>
+          <div style="font-size: 1.2rem; font-weight: 800; color:#0f172a; margin: 6px 0;">${tertinggi.nama}</div>
+          <span class="user-point">⭐ ${tertinggi.poin.toLocaleString('id-ID')} USP • ${tertinggi.rank}</span>
+        </div>
+        <div class="lb-box-low">
+          <small style="color: #475569; font-weight: 800; letter-spacing:0.03em;">📉 PERINGKAT TERENDAH</small>
+          <div style="font-size: 1.2rem; font-weight: 800; color:#0f172a; margin: 6px 0;">${terendah.nama}</div>
+          <span class="user-point">⭐ ${terendah.poin.toLocaleString('id-ID')} USP • ${terendah.rank}</span>
+        </div>
+      `;
+
+      urutUser.forEach((user, idx) => {
+        const isPertama = idx === 0;
+        const isTerakhir = idx === urutUser.length - 1 && urutUser.length > 1;
+        let badge = "";
+        if (isPertama) badge = `<span class="badge-status badge-high">Tertinggi</span>`;
+        if (isTerakhir) badge = `<span class="badge-status badge-low">Terendah</span>`;
+
+        const row = document.createElement('div');
+        row.className = `lb-row ${isPertama ? 'rank-1' : ''} ${isTerakhir ? 'rank-last' : ''}`;
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="lb-pos">#${idx + 1}</div>
+            <div>
+              <strong style="color:#0f172a;">${user.nama}</strong> ${badge}<br>
+              <small style="color:#64748b;">Rank: ${(daftarRank.find(r => r.nama === user.rank)?.gambar) ? `<span class="rank-banner"><img src="${daftarRank.find(r => r.nama === user.rank).gambar}" alt="">${user.rank}</span>` : "🏆 " + user.rank}</small>
+            </div>
+          </div>
+          <div class="user-point">⭐ ${Number(user.poin).toLocaleString('id-ID')} USP</div>
+        `;
+        wadahList.appendChild(row);
+      });
+    }
+
+    // 5. SETTING & CUSTOM CONTROL
+    function bukaOverlayCustomControl() {
+      document.getElementById('overlayCustomControl').classList.add('open');
+    }
+
+    function bukaTabSetting(id, tombol) {
+      document.querySelectorAll('.settings-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.settings-panel').forEach(p => p.classList.remove('active'));
+      if (tombol) tombol.classList.add('active');
+      const panel = document.getElementById('tab-' + id);
+      if (panel) panel.classList.add('active');
+    }
+
+    function renderRank() {
+      const selectRank = document.getElementById('pilihRankUser');
+      const wadahBadge = document.getElementById('daftarRankTersedia');
+      const previewSetting = document.getElementById('previewRankSetting');
+      if (selectRank) {
+        const current = selectRank.value;
+        selectRank.innerHTML = '';
+        daftarRank.forEach(rank => { const opt=document.createElement('option'); opt.value=rank.nama; opt.textContent=`${rank.nama} (Min. ${rank.minPoin} USP)`; selectRank.appendChild(opt); });
+        if (daftarRank.some(r=>r.nama===current)) selectRank.value=current;
+      }
+      if (wadahBadge) wadahBadge.innerHTML = daftarRank.map(r=>`<span class="rank-tag">🏆 ${r.nama} (${r.minPoin}+ USP)</span>`).join('');
+      if (previewSetting) previewSetting.innerHTML = daftarRank.map(r=>`<span class="rank-tag">🏆 ${r.nama} (${r.minPoin}+ USP)</span>`).join('');
+      const list=document.getElementById('kelolaRankList');
+      if(list) list.innerHTML=daftarRank.map((r,i)=>`<div class="manage-card"><div class="manage-thumb">${r.gambar?`<img src="${r.gambar}" alt="Banner ${r.nama}">`:'🏆'}</div><div class="manage-info"><strong>${r.nama}</strong><small>Minimal ${Number(r.minPoin).toLocaleString('id-ID')} USP</small><div class="manage-actions"><button class="btn-template" onclick="lihatTemplate('Rank','${encodeURIComponent(r.nama)}','${encodeURIComponent(r.gambar||'')}','${r.minPoin}')">👁️ Lihat Template</button><button class="btn-delete" onclick="hapusRank(${i})">🗑 Hapus</button></div></div></div>`).join('');
+    }
+
+    function renderPengelolaan() {
+      const list=document.getElementById('kelolaPekerjaanList');
+      if(list) list.innerHTML=daftarPekerjaan.map((j,i)=>`<div class="manage-card"><div class="manage-thumb">${j.gambar?`<img src="${j.gambar}" alt="Gambar ${j.nama}">`:'💼'}</div><div class="manage-info"><strong>${j.nama}</strong><small>+${Number(j.poin).toLocaleString('id-ID')} USP</small><div class="manage-actions"><button class="btn-template" onclick="lihatTemplate('Pekerjaan','${encodeURIComponent(j.nama)}','${encodeURIComponent(j.gambar||'')}','${j.poin}')">👁️ Lihat Template</button><button class="btn-delete" onclick="hapusPekerjaan(${i})">🗑 Hapus</button></div></div></div>`).join('');
+      renderRank();
+    }
+
+    function bacaGambar(input) {
+      return new Promise(resolve => { const file=input && input.files && input.files[0]; if(!file){resolve('');return;} if(!file.type.startsWith('image/')){alert('Pilih file gambar.');resolve('');return;} const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>{alert('Gambar gagal dibaca.');resolve('');}; reader.readAsDataURL(file); });
+    }
+
+    async function lihatTemplate(jenis,namaEncoded,gambarEncoded,nilai) {
+      const nama=decodeURIComponent(namaEncoded), gambar=decodeURIComponent(gambarEncoded);
+      document.getElementById('templateTitle').textContent=`👁️ Template ${jenis}`;
+      document.getElementById('templateContent').innerHTML=`${gambar?`<img src="${gambar}" alt="Template ${jenis}">`:'<div class="template-placeholder">'+(jenis==='Rank'?'🏆':'💼')+'</div>'}<h3 style="margin:12px 0 6px;color:#0f172a">${nama}</h3><p style="color:#64748b">${jenis==='Rank'?'Minimal poin: '+Number(nilai).toLocaleString('id-ID')+' USP':'Poin pekerjaan: +'+Number(nilai).toLocaleString('id-ID')+' USP'}</p>`;
+      document.getElementById('overlayTemplate').classList.add('open');
+    }
+
+    function hapusPekerjaan(index) {
+      const job=daftarPekerjaan[index]; if(!job)return;
+      if(!confirm(`Hapus pekerjaan "${job.nama}"?`))return;
+      pekerjaanTerpilihIds.delete(job.id); daftarPekerjaan.splice(index,1);
+      renderPekerjaan(); renderPengelolaan(); updateTopStats();
+    }
+    function hapusRank(index) {
+      const rank=daftarRank[index]; if(!rank)return;
+      if(daftarRank.length<=1){alert('Minimal harus ada satu rank.');return;}
+      if(!confirm(`Hapus rank "${rank.nama}"?`))return;
+      daftarRank.splice(index,1);
+      daftarUser.forEach(u=>{if(u.rank===rank.nama)u.rank=hitungRankOtomatis(Number(u.totalPoin ?? u.poin),daftarRank[0].nama);});
+      renderRank(); renderUserGrid(); renderLeaderboard();
+    }
+
+    function ubahUkuranTombol() {
+      const ukMenu = document.getElementById('ukuranMenu').value;
+      const ukSetting = document.getElementById('ukuranSetting').value;
+      const root = document.documentElement;
+
+      if (ukMenu === 'kecil') {
+        root.style.setProperty('--menu-pad', '14px 14px');
+        root.style.setProperty('--menu-font', '0.9rem');
+      } else if (ukMenu === 'sedang') {
+        root.style.setProperty('--menu-pad', '22px 20px');
+        root.style.setProperty('--menu-font', '1.05rem');
+      } else if (ukMenu === 'besar') {
+        root.style.setProperty('--menu-pad', '28px 24px');
+        root.style.setProperty('--menu-font', '1.2rem');
+      }
+
+      if (ukSetting === 'kecil') {
+        root.style.setProperty('--set-pad', '7px 13px');
+        root.style.setProperty('--set-font', '0.8rem');
+      } else if (ukSetting === 'sedang') {
+        root.style.setProperty('--set-pad', '10px 18px');
+        root.style.setProperty('--set-font', '0.9rem');
+      } else if (ukSetting === 'besar') {
+        root.style.setProperty('--set-pad', '14px 24px');
+        root.style.setProperty('--set-font', '1.05rem');
+      }
+    }
+
+    function updateLabelMenu() {
+      const u = document.getElementById('labelMenuUsp').value.trim();
+      const l = document.getElementById('labelMenuLeaderboard').value.trim();
+      const k = document.getElementById('labelMenuKerja').value.trim();
+
+      if (u) document.getElementById('labelTileUsp').textContent = u;
+      if (l) document.getElementById('labelTileLeaderboard').textContent = l;
+      if (k) document.getElementById('labelTileKerja').textContent = k;
+      alert("Tombol menu berhasil diperbarui!");
+    }
+
+    async function tambahPekerjaanBaru() {
+      const nama=document.getElementById('namaPekerjaanBaru').value.trim();
+      const poin=Number(document.getElementById('poinPekerjaanBaru').value);
+      if(!nama||!Number.isFinite(poin)||poin<=0){alert('Isi nama pekerjaan dan poin USP yang valid!');return;}
+      const gambar=await bacaGambar(document.getElementById('gambarPekerjaanBaru'));
+      daftarPekerjaan.push({id:Date.now(),nama,poin,gambar});
+      document.getElementById('namaPekerjaanBaru').value='';document.getElementById('poinPekerjaanBaru').value='';document.getElementById('gambarPekerjaanBaru').value='';
+      renderPekerjaan();renderPengelolaan();updateTopStats();
+    }
+
+    // Kanvas gambar rank berbentuk banner persegi panjang (mendukung sentuhan HP).
+    let rankCanvasPernahDigambar = false;
+    function siapkanKanvasRank() {
+      const canvas=document.getElementById('rankDrawCanvas');
+      if(!canvas || canvas.dataset.ready) return;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#f1f5f9'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      canvas.dataset.ready='1';
+      let menggambar=false;
+      function posisi(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};}
+      canvas.addEventListener('pointerdown',e=>{e.preventDefault();menggambar=true;rankCanvasPernahDigambar=true;canvas.setPointerCapture(e.pointerId);const p=posisi(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+0.1,p.y+0.1);ctx.strokeStyle=document.getElementById('rankDrawColor').value;ctx.lineWidth=Number(document.getElementById('rankDrawSize').value);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();});
+      canvas.addEventListener('pointermove',e=>{if(!menggambar)return;e.preventDefault();const p=posisi(e);ctx.strokeStyle=document.getElementById('rankDrawColor').value;ctx.lineWidth=Number(document.getElementById('rankDrawSize').value);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineTo(p.x,p.y);ctx.stroke();});
+      const stop=()=>{menggambar=false;ctx.beginPath();};
+      canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);canvas.addEventListener('lostpointercapture',stop);
+    }
+    function hapusGambarRank(){const c=document.getElementById('rankDrawCanvas');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.fillStyle='#f1f5f9';x.fillRect(0,0,c.width,c.height);rankCanvasPernahDigambar=false;}
+
+    async function tambahRankBaru() {
+      const nama=document.getElementById('namaRankBaru').value.trim();
+      const minPoin=Number(document.getElementById('minPoinRank').value);
+      if(!nama||!Number.isFinite(minPoin)||minPoin<0){alert('Isi nama rank dan minimal poin yang valid!');return;}
+      if(daftarRank.some(r=>r.nama.toLowerCase()===nama.toLowerCase())){alert('Nama rank sudah ada.');return;}
+      const gambarUpload=await bacaGambar(document.getElementById('gambarRankBaru'));
+      const canvas=document.getElementById('rankDrawCanvas');
+      const gambar=gambarUpload || (rankCanvasPernahDigambar ? canvas.toDataURL('image/png') : '');
+      daftarRank.push({nama,minPoin,gambar});
+      document.getElementById('namaRankBaru').value='';document.getElementById('minPoinRank').value='';document.getElementById('gambarRankBaru').value='';
+      hapusGambarRank();
+      renderRank();renderUserGrid();renderLeaderboard();
+    }
+
+    // Inisialisasi
+    siapkanKanvasRank();
+    renderRank();
+    renderPengelolaan();
+    renderPekerjaan();
+    renderUserGrid();
+    renderLeaderboard();
+    updateTopStats();
+  </script>
+
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, addDoc, collection, onSnapshot, query, where, orderBy, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+let app=null, auth=null, db=null, currentUser=null, roomId=null, roomData=null, role=null;
+let stopJobs=null, stopMembers=null, stopRoom=null, stopNotifs=null;
+let jobsCache=[], membersCache=[], notifsCache=[], activeTab="jobs";
+const cfgKey="appku_firebase_web_config_v1";
+const el=id=>document.getElementById(id);
+const show=id=>el(id)?.classList.remove("ca-hidden");
+const hide=id=>el(id)?.classList.add("ca-hidden");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){el("caToast").textContent=msg;show("caToast");setTimeout(()=>hide("caToast"),3200);}
+function screen(...ids){["caSetup","caLogin","caChoose","caCreate","caJoin","caWorkspace"].forEach(hide);ids.forEach(show);}
+function stopListeners(){[stopJobs,stopMembers,stopRoom,stopNotifs].forEach(fn=>{if(fn)fn()});stopJobs=stopMembers=stopRoom=stopNotifs=null;}
+function configReady(){try{const c=JSON.parse(localStorage.getItem(cfgKey)||"null");return c&&c.apiKey&&c.projectId&&c.appId?c:null}catch{return null}}
+function initFirebase(){
+ const cfg=configReady(); if(!cfg)return false;
+ try{app=initializeApp(cfg);auth=getAuth(app);db=getFirestore(app);return true}catch(e){toast("Firebase config gagal: "+e.message);return false}
+}
+window.caShowSetup=()=>{screen("caSetup");el("caConfig").value=localStorage.getItem(cfgKey)||"";};
+window.caSaveConfig=()=>{try{const c=JSON.parse(el("caConfig").value);if(!c.apiKey||!c.projectId||!c.appId)throw new Error("apiKey, projectId, dan appId wajib diisi");localStorage.setItem(cfgKey,JSON.stringify(c));location.reload()}catch(e){toast("JSON config belum benar: "+e.message)}};
+window.caGoogleLogin=async()=>{try{await signInWithRedirect(auth,new GoogleAuthProvider())}catch(e){toast("Login gagal: "+e.message)}};
+window.caLogout=async()=>{stopListeners();await signOut(auth);roomId=null;role=null;screen("caLogin")};
+window.caBackChoose=()=>{stopListeners();roomId=null;role=null;screen("caChoose")};
+window.caShowCreate=()=>screen("caCreate");
+window.caShowJoin=()=>screen("caJoin");
+window.caLeaveRoom=()=>{stopListeners();roomId=null;role=null;screen("caChoose")};
+
+function roomRef(id=roomId){return doc(db,"rooms",id)}
+function memberRef(uid=currentUser.uid,id=roomId){return doc(db,"rooms",id,"members",uid)}
+function nextRank(total,ranks){return [...(ranks||[])].sort((a,b)=>Number(b.minPoints)-Number(a.minPoints)).find(r=>total>=Number(r.minPoints))?.name||"Belum ada rank"}
+function roomIdGenerate(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<8;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
+
+window.caCreateRoom=async()=>{
+ const name=el("caRoomName").value.trim();if(!name)return toast("Isi nama room dulu.");
+ try{
+  let id=roomIdGenerate(),ref=roomRef(id);
+  await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(snap.exists())throw new Error("Coba buat lagi, Room ID bentrok.");tx.set(ref,{name,creatorUid:currentUser.uid,creatorName:currentUser.displayName||"Create",createdAt:serverTimestamp(),ranks:[{name:"Bronze",minPoints:0},{name:"Silver",minPoints:500},{name:"Gold",minPoints:1000}]});});
+  await setDoc(memberRef(currentUser.uid,id),{uid:currentUser.uid,name:currentUser.displayName||"Create",email:currentUser.email||"",role:"creator",points:0,totalPoints:0,rank:"Bronze",joinedAt:serverTimestamp()});
+  el("caCreatedRoom").innerHTML=`Room berhasil dibuat.<br><strong style="font-size:2rem;letter-spacing:5px">${esc(id)}</strong><br>Bagikan ID ini kepada Job Seeker.<br><button class="ca-btn good" onclick="caOpenRoom('${id}','creator')">Buka Room</button>`;
+  show("caCreatedRoom");
+ }catch(e){toast("Gagal membuat room: "+e.message)}
+};
+
+window.caJoinRoom=async()=>{
+ const id=el("caRoomIdInput").value.trim().toUpperCase();if(!/^[A-Z0-9]{8}$/.test(id))return toast("Room ID harus 8 karakter.");
+ try{
+  const rs=await getDoc(roomRef(id));if(!rs.exists())return toast("Room tidak ditemukan.");
+  const existing=await getDoc(memberRef(currentUser.uid,id));
+  if(!existing.exists())await setDoc(memberRef(currentUser.uid,id),{uid:currentUser.uid,name:currentUser.displayName||"Seeker",email:currentUser.email||"",role:"seeker",points:0,totalPoints:0,rank:nextRank(0,rs.data().ranks),joinedAt:serverTimestamp()});
+  await window.caOpenRoom(id,"seeker");
+ }catch(e){toast("Tidak bisa gabung: "+e.message)}
+};
+
+window.caOpenRoom=async(id,requestedRole)=>{
+ try{
+  const [rs,ms]=await Promise.all([getDoc(roomRef(id)),getDoc(memberRef(currentUser.uid,id))]);
+  if(!rs.exists()||!ms.exists())throw new Error("Room atau keanggotaan tidak ditemukan.");
+  roomId=id;roomData=rs.data();role=ms.data().role==="creator"?"creator":"seeker";
+  if(requestedRole==="creator"&&role!=="creator")throw new Error("Hanya pemilik room yang bisa membuka mode Create.");
+  screen("caWorkspace");el("caRolePill").textContent=role==="creator"?"JOB CREATE":"JOB SEEKER";el("caRoomTitle").textContent=roomData.name;el("caRoomIdLabel").textContent=id;
+  buildTabs();startListeners();
+ }catch(e){toast(e.message)}
+};
+
+function buildTabs(){
+ const tabs=role==="creator"?[["jobs","Pekerjaan"],["requests","Permintaan"],["ranks","Rank"],["board","Leaderboard"],["notifications","Notifikasi"]]:[["jobs","Pekerjaan"],["wallet","Dompet Poin"],["board","Leaderboard"],["notifications","Notifikasi"]];
+ el("caTabs").innerHTML=tabs.map(([k,n])=>`<button data-tab="${k}" onclick="caTab('${k}')">${n}</button>`).join("");
+ window.caTab=key=>{activeTab=key;["jobs","requests","ranks","board","wallet","notifications"].forEach(k=>el("caPanel"+k[0].toUpperCase()+k.slice(1))?.classList.toggle("ca-hidden",k!==key));[...el("caTabs").querySelectorAll("button")].forEach(b=>b.classList.toggle("active",b.dataset.tab===key));renderAll()};
+ window.caTab("jobs");
+}
+
+function startListeners(){
+ stopListeners();
+ stopRoom=onSnapshot(roomRef(),s=>{if(s.exists()){roomData=s.data();renderAll()}});
+ stopJobs=onSnapshot(query(collection(db,"rooms",roomId,"jobs"),orderBy("createdAt","desc")),s=>{jobsCache=s.docs.map(d=>({id:d.id,...d.data()}));renderAll()});
+ stopMembers=onSnapshot(collection(db,"rooms",roomId,"members"),s=>{membersCache=s.docs.map(d=>({id:d.id,...d.data()}));const me=membersCache.find(m=>m.uid===currentUser.uid);if(me){el("caWalletSummary").textContent=`Dompet: ${Number(me.points||0).toLocaleString("id-ID")} USP • Rank: ${me.rank}`;show("caWalletSummary")}renderAll()});
+ stopNotifs=onSnapshot(query(collection(db,"rooms",roomId,"notifications"),where("targetUid","==",currentUser.uid)),s=>{notifsCache=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));renderAll()});
+}
+function myMember(){return membersCache.find(m=>m.uid===currentUser.uid)||{}}
+function statusLabel(s){return ({open:"Tersedia",requested:"Menunggu persetujuan",approved:"Disetujui • sedang dikerjakan",submitted:"Menunggu Create menyelesaikan",done:"Selesai",rejected:"Ditolak"})[s]||s}
+function statusClass(s){return s==="open"?"open":s==="done"?"done":"wait"}
+function renderAll(){if(!roomData)return;renderJobs();renderRequests();renderRanks();renderBoard();renderWallet();renderNotifications()}
+function renderJobs(){
+ const own=jobsCache.filter(j=>role==="creator"||j.status==="open"||j.seekerUid===currentUser.uid);
+ el("caPanelJobs").innerHTML=`<div class="ca-row"><div><h2>💼 Pekerjaan Room</h2><p class="ca-muted">${role==="creator"?"Buat dan kelola daftar pekerjaan.":"Pilih pekerjaan yang tersedia di room ini."}</p></div></div>
+ ${role==="creator"?`<div class="ca-grid" style="margin:15px 0"><div><label class="ca-label">Nama pekerjaan</label><input id="caJobName" class="ca-input" placeholder="Contoh: Rapikan ruang belajar"></div><div><label class="ca-label">Reward poin</label><input id="caJobPoints" type="number" min="1" class="ca-input" placeholder="100"></div></div><button class="ca-btn" onclick="caAddJob()">＋ Tambah Pekerjaan</button>`:""}
+ <div class="ca-grid" style="margin-top:16px">${own.map(j=>`<article class="ca-job"><div class="ca-row"><strong>${esc(j.name)}</strong><span class="ca-pill ${statusClass(j.status)}">${esc(statusLabel(j.status))}</span></div><div class="ca-muted">Reward: <b>${Number(j.points||0).toLocaleString("id-ID")} USP</b></div>${j.seekerName?`<div class="ca-muted">Seeker: ${esc(j.seekerName)}</div>`:""}
+ ${role==="seeker"&&j.status==="open"?`<button class="ca-btn" onclick="caRequestJob('${j.id}')">Ajukan pekerjaan</button>`:""}
+ ${role==="seeker"&&j.status==="approved"&&j.seekerUid===currentUser.uid?`<button class="ca-btn good" onclick="caSubmitJob('${j.id}')">Konfirmasi pekerjaan selesai</button>`:""}
+ ${role==="creator"&&j.status==="done"?`<span class="ca-pill done">Poin sudah dikirim</span>`:""}
+ ${role==="creator"&&["open","requested"].includes(j.status)?`<button class="ca-btn danger" onclick="caDeleteJob('${j.id}')">Hapus</button>`:""}
+ </article>`).join("")||`<div class="ca-notice">Belum ada pekerjaan di room ini.</div>`}</div>`;
+}
+window.caAddJob=async()=>{const name=el("caJobName").value.trim(),points=Math.floor(Number(el("caJobPoints").value));if(!name||points<1)return toast("Isi nama pekerjaan dan poin minimal 1.");try{await addDoc(collection(db,"rooms",roomId,"jobs"),{name,points,status:"open",createdBy:currentUser.uid,createdAt:serverTimestamp()});toast("Pekerjaan ditambahkan.")}catch(e){toast(e.message)}};
+window.caDeleteJob=async id=>{if(!confirm("Hapus pekerjaan ini?"))return;try{await updateDoc(doc(db,"rooms",roomId,"jobs",id),{status:"rejected",deleted:true});toast("Pekerjaan diarsipkan.")}catch(e){toast(e.message)}};
+window.caRequestJob=async id=>{try{const ref=doc(db,"rooms",roomId,"jobs",id);await runTransaction(db,async tx=>{const s=await tx.get(ref);if(!s.exists()||s.data().status!=="open")throw new Error("Pekerjaan sudah diambil orang lain.");tx.update(ref,{status:"requested",seekerUid:currentUser.uid,seekerName:currentUser.displayName||"Seeker",requestedAt:serverTimestamp()})});await addDoc(collection(db,"rooms",roomId,"notifications"),{targetUid:roomData.creatorUid,message:`${currentUser.displayName||"Seeker"} mengajukan pekerjaan.`,createdAt:serverTimestamp(),read:false});toast("Permintaan dikirim ke Create.")}catch(e){toast(e.message)}};
+window.caSubmitJob=async id=>{if(!confirm("Konfirmasi bahwa pekerjaan ini sudah selesai?"))return;try{const ref=doc(db,"rooms",roomId,"jobs",id);await runTransaction(db,async tx=>{const s=await tx.get(ref);if(!s.exists()||s.data().status!=="approved"||s.data().seekerUid!==currentUser.uid)throw new Error("Status pekerjaan tidak sesuai.");tx.update(ref,{status:"submitted",submittedAt:serverTimestamp()})});await addDoc(collection(db,"rooms",roomId,"notifications"),{targetUid:roomData.creatorUid,message:`${currentUser.displayName||"Seeker"} mengonfirmasi pekerjaan selesai.`,createdAt:serverTimestamp(),read:false});toast("Konfirmasi terkirim. Tunggu Create mengirim poin.")}catch(e){toast(e.message)}};
+
+function renderRequests(){
+ if(role!=="creator")return;
+ const list=jobsCache.filter(j=>["requested","approved","submitted","done","rejected"].includes(j.status));
+ el("caPanelRequests").innerHTML=`<h2>📨 Permintaan & Konfirmasi</h2><p class="ca-muted" style="margin:7px 0 14px">Setujui permintaan, atau kirim poin setelah Seeker menyatakan selesai.</p><div class="ca-grid">${list.map(j=>`<article class="ca-job"><strong>${esc(j.name)}</strong><span class="ca-pill ${statusClass(j.status)}">${esc(statusLabel(j.status))}</span><div class="ca-muted">${esc(j.seekerName||"Belum ada seeker")} • ${Number(j.points||0)} USP</div>
+ ${j.status==="requested"?`<div class="ca-row"><button class="ca-btn good" onclick="caApprove('${j.id}')">Setujui</button><button class="ca-btn danger" onclick="caReject('${j.id}')">Tolak</button></div>`:""}
+ ${j.status==="submitted"?`<button class="ca-btn good" onclick="caComplete('${j.id}')">Selesai • Kirim ${Number(j.points||0)} USP</button>`:""}
+ </article>`).join("")||`<div class="ca-notice">Belum ada permintaan pekerjaan.</div>`}</div>`;
+}
+async function notify(uid,message){await addDoc(collection(db,"rooms",roomId,"notifications"),{targetUid:uid,message,createdAt:serverTimestamp(),read:false})}
+window.caApprove=async id=>{const j=jobsCache.find(x=>x.id===id);try{await updateDoc(doc(db,"rooms",roomId,"jobs",id),{status:"approved",approvedAt:serverTimestamp()});await notify(j.seekerUid,`Permintaan "${j.name}" disetujui. Silakan kerjakan.`);toast("Permintaan disetujui.")}catch(e){toast(e.message)}};
+window.caReject=async id=>{const j=jobsCache.find(x=>x.id===id);try{await updateDoc(doc(db,"rooms",roomId,"jobs",id),{status:"rejected",rejectedAt:serverTimestamp()});await notify(j.seekerUid,`Permintaan "${j.name}" ditolak.`);toast("Permintaan ditolak.")}catch(e){toast(e.message)}};
+window.caComplete=async id=>{
+ const j=jobsCache.find(x=>x.id===id);if(!j||j.status!=="submitted")return toast("Pekerjaan belum dikonfirmasi selesai.");
+ if(!confirm(`Kirim ${Number(j.points).toLocaleString("id-ID")} USP kepada ${j.seekerName}?`))return;
+ try{
+  await runTransaction(db,async tx=>{
+   const jr=doc(db,"rooms",roomId,"jobs",id),mr=memberRef(j.seekerUid,roomId);
+   const [js,ms]=await Promise.all([tx.get(jr),tx.get(mr)]);
+   if(!js.exists()||js.data().status!=="submitted"||!ms.exists())throw new Error("Pekerjaan atau anggota sudah berubah.");
+   const m=ms.data(),total=Number(m.totalPoints||0)+Number(js.data().points||0),balance=Number(m.points||0)+Number(js.data().points||0);
+   tx.update(mr,{points:balance,totalPoints:total,rank:nextRank(total,roomData.ranks),updatedAt:serverTimestamp()});
+   tx.update(jr,{status:"done",completedAt:serverTimestamp(),paid:true});
+   tx.set(doc(collection(db,"rooms",roomId,"notifications")),{targetUid:j.seekerUid,message:`Poin diterima! +${Number(js.data().points).toLocaleString("id-ID")} USP dari "${js.data().name}".`,createdAt:serverTimestamp(),read:false});
+  });
+  toast("Poin berhasil dikirim ke Dompet Seeker.");
+ }catch(e){toast("Gagal mengirim poin: "+e.message)}
+};
+
+function renderRanks(){
+ if(role!=="creator")return;
+ const ranks=[...(roomData.ranks||[])].sort((a,b)=>Number(a.minPoints)-Number(b.minPoints));
+ el("caPanelRanks").innerHTML=`<h2>🏅 Rank Room</h2><p class="ca-muted" style="margin:7px 0 14px">Rank dihitung dari total poin yang pernah didapat. Penarikan saldo tidak menurunkan rank.</p>
+ <div style="max-width:600px"><label class="ca-label">Nama rank</label><input id="caRankName" class="ca-input" placeholder="Contoh: Platinum"><label class="ca-label">Minimal total poin</label><input id="caRankMin" class="ca-input" type="number" min="0" placeholder="1500"><button class="ca-btn" onclick="caAddRank()">＋ Tambah Rank</button>
+ ${ranks.map(r=>`<div class="ca-rankbar"><strong>${esc(r.name)}</strong><span>${Number(r.minPoints).toLocaleString("id-ID")} USP</span></div>`).join("")}</div>`;
+}
+window.caAddRank=async()=>{const name=el("caRankName").value.trim(),min=Math.floor(Number(el("caRankMin").value));if(!name||!Number.isFinite(min)||min<0)return toast("Isi nama rank dan minimal poin.");if(roomData.ranks.some(r=>r.name.toLowerCase()===name.toLowerCase()))return toast("Nama rank sudah ada.");try{const ranks=[...roomData.ranks,{name,minPoints:min}].sort((a,b)=>a.minPoints-b.minPoints);await updateDoc(roomRef(),{ranks});toast("Rank ditambahkan.")}catch(e){toast(e.message)}};
+
+function renderBoard(){
+ const sorted=[...membersCache].sort((a,b)=>Number(b.totalPoints||0)-Number(a.totalPoints||0));
+ el("caPanelBoard").innerHTML=`<h2>🏆 Leaderboard</h2><div style="overflow:auto;margin-top:10px"><table class="ca-table"><thead><tr><th>#</th><th>Nama</th><th>Rank</th><th>Total USP</th></tr></thead><tbody>${sorted.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.name)}</td><td>${esc(m.rank||"-")}</td><td>${Number(m.totalPoints||0).toLocaleString("id-ID")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function renderWallet(){
+ if(role!=="seeker")return;const me=myMember();
+ el("caPanelWallet").innerHTML=`<h2>👛 Dompet Poin</h2><div class="ca-card" style="margin-top:12px;background:#0b1423"><div class="ca-muted">Saldo tersedia</div><div style="font-size:2rem;font-weight:900;margin:4px 0">${Number(me.points||0).toLocaleString("id-ID")} USP</div><div class="ca-muted">Total poin terkumpul: ${Number(me.totalPoints||0).toLocaleString("id-ID")} USP</div><div style="margin-top:8px">Rank saat ini: <b>${esc(me.rank||"-")}</b></div></div>`;
+}
+function renderNotifications(){
+ el("caPanelNotifications").innerHTML=`<h2>🔔 Notifikasi</h2><div style="display:grid;gap:9px;margin-top:12px">${notifsCache.map(n=>`<div class="ca-notice">${esc(n.message||"Notifikasi")}</div>`).join("")||`<div class="ca-muted">Belum ada notifikasi.</div>`}</div>`;
+}
+
+el("caLoading").classList.add("ca-hidden");
+if(!configReady()){screen("caSetup");}else if(initFirebase()){
+ getRedirectResult(auth).catch(e=>toast("Login Google: "+e.message));
+ onAuthStateChanged(auth,async user=>{
+  currentUser=user;
+  if(!user){stopListeners();screen("caLogin");el("caAccount").textContent="Belum login";return}
+  el("caAccount").textContent=user.displayName||user.email;
+  el("caWelcomeName").textContent=user.displayName||"";
+  screen("caChoose");
+ });
+}else{screen("caSetup")}
+</script>
+
+</body>
+</html>
